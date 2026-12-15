@@ -46,6 +46,10 @@ import com.android.tools.smali.dexlib2.iface.MethodParameter;
 import com.android.tools.smali.dexlib2.iface.TryBlock;
 import com.android.tools.smali.dexlib2.iface.UpdateReference;
 import com.android.tools.smali.dexlib2.iface.debug.DebugItem;
+import com.android.tools.smali.dexlib2.iface.debug.SetSourceFile;
+import com.android.tools.smali.dexlib2.iface.debug.StartLocal;
+import com.android.tools.smali.dexlib2.immutable.debug.ImmutableSetSourceFile;
+import com.android.tools.smali.dexlib2.immutable.debug.ImmutableStartLocal;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import com.android.tools.smali.dexlib2.iface.reference.CallSiteReference;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
@@ -286,10 +290,27 @@ BuilderAnnotationSetPool, BuilderEncodedArrayPool> {
 			tryBlocks = new ArrayList<>(tempTryBlocks.size());
 			for (TryBlock tryBlock : tempTryBlocks)
 			tryBlocks.add(copyTryBlock(tryBlock));
-			
+
+			// Fixed wrapping the .local details when saving smali files
+		     /* Technical terminology */
+			/* Wrapping the "StartLocal" into "ImmutableStartLocal" and 'SetSourceFile' into 'ImmutableSetSourceFile', calling updateReference(this) so their name, type, 
+			signature, and sourceFile references are properly interned into the target DexBuilder. */
 			for (DebugItem debugItem : implementation.getDebugItems()) {
-				if (debugItem instanceof UpdateReference)
-				((UpdateReference) debugItem).updateReference(this);
+				if (debugItem instanceof StartLocal) {
+					StartLocal sl = (StartLocal) debugItem;
+					ImmutableStartLocal isl = new ImmutableStartLocal(
+							sl.getCodeAddress(), sl.getRegister(), sl.getName(), sl.getType(), sl.getSignature());
+					isl.updateReference(this);
+					debugItem = isl;
+				} else if (debugItem instanceof SetSourceFile) {
+					SetSourceFile ssf = (SetSourceFile) debugItem;
+					ImmutableSetSourceFile issf = new ImmutableSetSourceFile(
+							ssf.getCodeAddress(), ssf.getSourceFile());
+					issf.updateReference(this);
+					debugItem = issf;
+				} else if (debugItem instanceof UpdateReference) {
+					((UpdateReference) debugItem).updateReference(this);
+				}
 				debugItems.add(debugItem);
 			}
 			
