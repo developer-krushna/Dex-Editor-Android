@@ -632,19 +632,38 @@ public class ClassTree {
                 File outFile = new File(outputDir, fileName);
                 File bakFile = new File(outFile.getAbsolutePath() + ".bak");
 
-                if (outFile.exists()) {
-                    // Fast backup using NIO or simple copy
-                    FileUtil.copyFile(outFile.getAbsolutePath(), bakFile.getAbsolutePath());
-                    outFile.delete();
+                File tmpFile = new File(outFile.getAbsolutePath() + ".tmp");
+
+                // Write the new dex to a temp file first, so a failed write
+                // (storage full, no permission) never leaves a broken dex behind
+                FileOutputStream fos = new FileOutputStream(tmpFile);
+                try {
+                    fos.write(result);
+                } finally {
+                    fos.close();
                 }
 
-                // Fast write
-                FileOutputStream fos = new FileOutputStream(outFile);
-                fos.write(result);
-                fos.close();
+                if (outFile.exists()) {
+                    // Keep the old dex as .bak before replacing it
+                    if (bakFile.exists() && !bakFile.delete()) {
+                        throw new IOException("Could not delete old backup: " + bakFile.getAbsolutePath());
+                    }
+                    if (!outFile.renameTo(bakFile)) {
+                        tmpFile.delete();
+                        throw new IOException("Could not create backup: " + bakFile.getAbsolutePath());
+                    }
+                }
+
+                if (!tmpFile.renameTo(outFile)) {
+                    throw new IOException("Could not save " + outFile.getAbsolutePath()
+                            + " (new dex kept at " + tmpFile.getAbsolutePath() + ")");
+                }
                 data = result;
             } catch (Exception e) {
+                // Don't swallow the error: the caller shows it to the user
+                // instead of reporting "Success" for a dex that was not saved
                 e.printStackTrace();
+                throw e;
             }
 
             current++;
