@@ -1700,7 +1700,7 @@ public class SearchFragment extends Fragment {
         // get the line of the target text
         private int findLineOfText(String smali, String searchText) {
             if (smali == null || searchText == null || smali.isEmpty()) return -1;
-            int pos = matchCase ? smali.indexOf(searchText) : smali.toLowerCase().indexOf(searchText.toLowerCase());
+            int pos = matchCase ? smali.indexOf(searchText) : indexOfIgnoreCase(smali, searchText);
             if (pos == -1) return -1;
             return countLinesBefore(smali, pos);
         }
@@ -1780,12 +1780,15 @@ public class SearchFragment extends Fragment {
         }
 
         private boolean containsIgnoreCase(String str, String searchStr) {
-            if (str == null || searchStr == null) return false;
+            return indexOfIgnoreCase(str, searchStr) >= 0;
+        }
+
+        private int indexOfIgnoreCase(String str, String searchStr) {
+            if (str == null || searchStr == null) return -1;
             final int length = searchStr.length();
-            if (length == 0) return true;
-            for (int i = str.length() - length; i >= 0; i--)
-                if (str.regionMatches(true, i, searchStr, 0, length)) return true;
-            return false;
+            for (int i = 0; i <= str.length() - length; i++)
+                if (str.regionMatches(true, i, searchStr, 0, length)) return i;
+            return -1;
         }
 
         private void showWarningDialog() {
